@@ -2,18 +2,19 @@
 #include "control/point-navigator/point-navigator.h"
 #include "utils/math-vector/math-vector.h"
 #include "utils/function-intersector/function-intersector.h"
-#include "utils/function-intersector/function-intersector.h"
 
 // Heading at which an object seen at relative_angle (camera angle, 0 = in front of the robot) is straight ahead.
 // Command::align_angle is a heading in the gyro frame, a camera angle has to be turned into it
 static int heading_to(StateContext &ctx, int relative_angle) { return ctx.gyro.yaw + relative_angle; }
 
 // Drives to a point in field coordinates: the navigator gives a field heading, move_angle is relative to the robot
-static void move_to(StateContext &ctx, Command &cmd, point target)
+static void move_to(StateContext &ctx, Command &cmd, point target, const DistanceSpeedControl &control)
 {
     PointNavigator navigator;
     navigator.compute(ctx.coords, target);
-    cmd.move_angle = navigator.data().move_angle - ctx.gyro.yaw;
+    const auto navigation = navigator.data();
+    cmd.move_angle = navigation.move_angle - ctx.gyro.yaw;
+    cmd.lin_speed = control.calculate(navigation.distance, ctx.params.speed);
 }
 
 point attacker_home(int own_goal_distance)
@@ -60,7 +61,7 @@ State *StateOutRecovery::update(StateContext &ctx, Command &cmd)
     if (ctx.out == OutType::NO)
         return _resume ? _resume : &ctx.states->idle;
 
-    cmd.lin_speed = ctx.params.speed;
+    cmd.lin_speed = ctx.params.out_recovery.calculate(ctx.out_escape_distance, ctx.params.speed);
 
     cmd.move_angle = ctx.out_escape_angle - ctx.gyro.yaw;
     cmd.align_angle = 0;
@@ -75,12 +76,12 @@ State *StateAttackerDribblerSearch::update(StateContext &ctx, Command &cmd)
     if (ctx.ball_visible)
         return &ctx.states->attacker_dribbler_approach;
 
-    move_to(ctx, cmd, attacker_home({ctx.own_goal.y + ctx.params.attacker.home_distance}));
+    if (ctx.own_goal_known)
+        move_to(ctx, cmd, ctx.own_goal, ctx.params.attacker_dribbler.search);
 
     cmd.align_angle = 0;
     cmd.dribble = false;
     cmd.kick = false;
-    cmd.lin_speed = ctx.params.speed;
 
     return nullptr;
 }
@@ -93,12 +94,11 @@ State *StateAttackerDribblerApproach::update(StateContext &ctx, Command &cmd)
     if (ctx.cam.ball_distance <= 20)
         return &ctx.states->attacker_dribbler_capture;
 
-    move_to(ctx, cmd, ctx.ball);
+    move_to(ctx, cmd, ctx.ball, ctx.params.attacker_dribbler.approach);
 
     cmd.align_angle = heading_to(ctx, ctx.cam.ball_angle);
     cmd.dribble = false;
     cmd.kick = false;
-    cmd.lin_speed = ctx.params.speed;
 
     return nullptr;
 }
@@ -114,27 +114,30 @@ State *StateAttackerDribblerCapture::update(StateContext &ctx, Command &cmd)
     else if (!_holding)
     {
         _holding = true;
-        _timer.set_time_ms(ctx.params.attacker.capture_ms);
+        _timer.set_time_ms(ctx.params.attacker_dribbler.capture_ms);
     }
     else if (_timer.time_is_up())
         return &ctx.states->attacker_dribbler_drive;
 
-    if (ctx.cam.ball_distance > 20)
+    if (!ctx.ball_visible && !ctx.ball_captured)
+        return &ctx.states->attacker_dribbler_search;
+
+    if (ctx.ball_visible && ctx.cam.ball_distance > 20)
         return &ctx.states->attacker_dribbler_approach;
 
-    move_to(ctx, cmd, ctx.ball);
+    if (ctx.ball_visible && !ctx.ball_captured)
+        move_to(ctx, cmd, ctx.ball, ctx.params.attacker_dribbler.capture);
 
     cmd.align_angle = heading_to(ctx, ctx.cam.ball_angle);
     cmd.dribble = true;
     cmd.kick = false;
-    cmd.lin_speed = ctx.params.attacker.capture_speed_dribbler;
 
     return nullptr;
 }
 
 State *StateAttackerDribblerDrive::update(StateContext &ctx, Command &cmd)
 {
-    if (ctx.opp_goal_visible && ctx.cam.opp_goal_distance <= ctx.params.attacker.kick_goal_distance)
+    if (ctx.opp_goal_visible && ctx.cam.opp_goal_distance <= ctx.params.attacker_dribbler.kick_goal_distance)
         return &ctx.states->attacker_dribbler_kick;
 
     if (!ctx.ball_captured)
@@ -143,7 +146,7 @@ State *StateAttackerDribblerDrive::update(StateContext &ctx, Command &cmd)
     if (ctx.opp_goal_visible)
     {
         cmd.align_angle = MathVector(ctx.coords, ctx.opp_goal).angle();
-        move_to(ctx, cmd, ctx.opp_goal);
+        move_to(ctx, cmd, ctx.opp_goal, ctx.params.attacker_dribbler.drive);
     }
     else
     {
@@ -154,14 +157,13 @@ State *StateAttackerDribblerDrive::update(StateContext &ctx, Command &cmd)
     cmd.align_mode = AlignMode::BALL_HOLD;
     cmd.dribble = true;
     cmd.kick = false;
-    cmd.lin_speed = ctx.params.speed;
 
     return nullptr;
 }
 
 void StateAttackerDribblerKick::enter(StateContext &ctx)
 {
-    _timer.set_time_ms(ctx.params.attacker.kick_cooldown_ms);
+    _timer.set_time_ms(ctx.params.attacker_dribbler.kick_cooldown_ms);
     _fired = false;
 }
 
@@ -173,7 +175,7 @@ State *StateAttackerDribblerKick::update(StateContext &ctx, Command &cmd)
     if (ctx.opp_goal_visible)
     {
         cmd.align_angle = MathVector(ctx.coords, ctx.opp_goal).angle();
-        move_to(ctx, cmd, ctx.opp_goal);
+        move_to(ctx, cmd, ctx.opp_goal, ctx.params.attacker_dribbler.kick);
     }
     else
     {
@@ -188,7 +190,6 @@ State *StateAttackerDribblerKick::update(StateContext &ctx, Command &cmd)
     }
 
     cmd.dribble = true;
-    cmd.lin_speed = ctx.params.speed;
     cmd.stop = false;
 
     return nullptr;
@@ -202,16 +203,13 @@ State *StateAttackerSimpleSearch::update(StateContext &ctx, Command &cmd)
     if (ctx.ball_visible)
         return &ctx.states->attacker_simple_approach;
 
-    if (ctx.opp_goal_visible)
-        move_to(ctx, cmd, attacker_home(ctx.own_goal.y + ctx.params.attacker.home_distance));
-    else
-        cmd.move_angle = 0;
+    if (ctx.own_goal_known)
+        move_to(ctx, cmd, ctx.own_goal, ctx.params.attacker_simple.search);
 
     cmd.align_angle = 0;
     cmd.align_mode = AlignMode::NORMAL;
     cmd.dribble = false;
     cmd.kick = false;
-    cmd.lin_speed = ctx.params.speed;
 
     return nullptr;
 }
@@ -221,19 +219,15 @@ State *StateAttackerSimpleApproach::update(StateContext &ctx, Command &cmd)
     if (!ctx.ball_visible)
         return &ctx.states->attacker_simple_search;
 
-    if (ctx.cam.ball_distance <= ctx.params.attacker.orbit_distance)
+    if (ctx.cam.ball_distance <= ctx.params.attacker_simple.orbit_distance)
         return &ctx.states->attacker_simple_orbit;
 
-    if (ctx.own_goal_visible)
-        move_to(ctx, cmd, ctx.ball);
-    else
-        cmd.move_angle = 0;
+    move_to(ctx, cmd, ctx.ball, ctx.params.attacker_simple.approach);
 
     cmd.align_angle = heading_to(ctx, ctx.cam.opp_goal_angle);
     cmd.align_mode = AlignMode::NORMAL;
     cmd.dribble = false;
     cmd.kick = false;
-    cmd.lin_speed = ctx.params.speed;
 
     return nullptr;
 }
@@ -243,26 +237,22 @@ State *StateAttackerSimpleOrbit::update(StateContext &ctx, Command &cmd)
     if (!ctx.ball_visible)
         return &ctx.states->attacker_simple_search;
 
-    if (ctx.cam.ball_distance > ctx.params.attacker.orbit_distance)
+    if (ctx.cam.ball_distance > ctx.params.attacker_simple.orbit_distance)
         return &ctx.states->attacker_simple_approach;
 
-    if (fabs(ctx.cam.ball_angle) <= ctx.params.attacker.orbit_exit_angle)
+    if (fabs(ctx.cam.ball_angle) <= ctx.params.attacker_simple.orbit_exit_angle)
         return &ctx.states->attacker_simple_capture;
 
-    if (ctx.ball_visible)
-    {
-        if (ctx.cam.ball_angle < 0)
-            cmd.move_angle = ctx.cam.ball_angle - 90;
-
-        if (ctx.cam.ball_angle > 0)
-            cmd.move_angle = ctx.cam.ball_angle + 90;
-    }
+    // Keep the tangent direction. The target lies on the orbit with the ball straight ahead.
+    cmd.move_angle = ctx.cam.ball_angle + (ctx.cam.ball_angle < 0 ? -90 : 90);
+    point target = MathVector::from_angle(ctx.ball, ctx.gyro.yaw + 180, ctx.cam.ball_distance).end();
+    cmd.lin_speed = ctx.params.attacker_simple.orbit.calculate(
+        MathVector(ctx.coords, target).length(), ctx.params.speed);
 
     cmd.align_angle = heading_to(ctx, ctx.cam.opp_goal_angle);
     cmd.align_mode = AlignMode::NORMAL;
     cmd.dribble = false;
     cmd.kick = false;
-    cmd.lin_speed = ctx.params.speed;
 
     return nullptr;
 }
@@ -272,22 +262,21 @@ State *StateAttackerSimpleCapture::update(StateContext &ctx, Command &cmd)
     if (ctx.ball_captured)
         return &ctx.states->attacker_simple_kick;
 
-    if (ctx.cam.ball_distance > ctx.params.attacker.orbit_distance)
+    if (!ctx.ball_visible)
+        return &ctx.states->attacker_simple_search;
+
+    if (ctx.cam.ball_distance > ctx.params.attacker_simple.orbit_distance)
         return &ctx.states->attacker_simple_approach;
 
-    if (ctx.cam.ball_distance <= ctx.params.attacker.orbit_distance && ctx.cam.ball_angle >= ctx.params.attacker.orbit_enter_angle)
+    if (ctx.cam.ball_distance <= ctx.params.attacker_simple.orbit_distance && ctx.cam.ball_angle >= ctx.params.attacker_simple.orbit_enter_angle)
         return &ctx.states->attacker_simple_orbit;
 
-    if (ctx.opp_goal_visible)
-        move_to(ctx, cmd, ctx.ball);
-    else
-        cmd.move_angle = 0;
+    move_to(ctx, cmd, ctx.ball, ctx.params.attacker_simple.capture);
 
     cmd.align_angle = heading_to(ctx, ctx.cam.opp_goal_angle);
     cmd.align_mode = AlignMode::NORMAL;
     cmd.dribble = false;
     cmd.kick = false;
-    cmd.lin_speed = ctx.params.attacker.capture_speed_simple;
 
     return nullptr;
 }
@@ -297,12 +286,12 @@ State *StateAttackerSimpleDrive::update(StateContext &ctx, Command &cmd)
     if (!ctx.ball_captured)
         return &ctx.states->attacker_simple_capture;
 
-    if (ctx.cam.opp_goal_distance <= ctx.params.attacker.kick_goal_distance)
+    if (ctx.opp_goal_visible && ctx.cam.opp_goal_distance <= ctx.params.attacker_simple.kick_goal_distance)
         return &ctx.states->attacker_simple_kick;
 
     if (ctx.opp_goal_visible)
     {
-        move_to(ctx, cmd, ctx.opp_goal);
+        move_to(ctx, cmd, ctx.opp_goal, ctx.params.attacker_simple.drive);
     }
     else
     {
@@ -313,14 +302,13 @@ State *StateAttackerSimpleDrive::update(StateContext &ctx, Command &cmd)
     cmd.align_mode = AlignMode::NORMAL;
     cmd.dribble = false;
     cmd.kick = false;
-    cmd.lin_speed = ctx.params.speed;
 
     return nullptr;
 }
 
 void StateAttackerSimpleKick::enter(StateContext &ctx)
 {
-    _timer.set_time_ms(ctx.params.attacker.kick_cooldown_ms);
+    _timer.set_time_ms(ctx.params.attacker_simple.kick_cooldown_ms);
     _fired = false;
 }
 
@@ -332,7 +320,7 @@ State *StateAttackerSimpleKick::update(StateContext &ctx, Command &cmd)
     if (ctx.opp_goal_visible)
     {
         cmd.align_angle = heading_to(ctx, ctx.cam.opp_goal_angle);
-        move_to(ctx, cmd, ctx.opp_goal);
+        move_to(ctx, cmd, ctx.opp_goal, ctx.params.attacker_simple.kick);
     }
     else
     {
@@ -348,7 +336,6 @@ State *StateAttackerSimpleKick::update(StateContext &ctx, Command &cmd)
 
     cmd.align_mode = AlignMode::NORMAL;
     cmd.dribble = false;
-    cmd.lin_speed = ctx.params.speed;
     cmd.stop = false;
 
     return nullptr;
@@ -359,14 +346,16 @@ State *StateAttackerSimpleKick::update(StateContext &ctx, Command &cmd)
 
 State *StateDefenderReturn::update(StateContext &ctx, Command &cmd)
 {
-    if (ctx.cam.own_goal_distance <= ctx.params.defender.guard_distance)
+    if (!ctx.own_goal_known)
+        return nullptr;
+
+    if (MathVector(ctx.coords, ctx.own_goal).length() <= ctx.params.defender.guard_distance)
         return &ctx.states->defender_guard_front;
 
     cmd.align_angle = 0;
     cmd.dribble = false;
     cmd.kick = false;
-    cmd.lin_speed = ctx.params.speed;
-    cmd.move_angle = ctx.cam.own_goal_angle;
+    move_to(ctx, cmd, ctx.own_goal, ctx.params.defender.return_to_goal);
     return nullptr;
 }
 /*
@@ -498,7 +487,8 @@ static point guard_side_point(StateContext &ctx, GuardSide side)
 
 // Drives to the guard point and slows down near it, otherwise the robot overshoots and swings around it.
 // At the point it stands still until the point (or the robot) moves guard_hold_distance away
-void StateDefenderGuard::_guard(StateContext &ctx, Command &cmd, point target)
+void StateDefenderGuard::_guard(StateContext &ctx, Command &cmd, point target,
+                                const DistanceSpeedControl &control)
 {
     // The camera sends angles in 3 deg and distances in 3 cm steps, so the point jumps by several cm on a still field.
     // Follow it only partly every frame: single jumps are smoothed out, a real move of the ball still comes through
@@ -518,8 +508,8 @@ void StateDefenderGuard::_guard(StateContext &ctx, Command &cmd, point target)
     else if (!_holding && distance < ctx.params.defender.guard_arrive_distance)
         _holding = true;
 
-    move_to(ctx, cmd, target);
-    cmd.lin_speed = _holding ? 0 : ctx.params.speed * min(1.0f, distance / ctx.params.defender.guard_slow_distance);
+    if (!_holding)
+        move_to(ctx, cmd, target, control);
     cmd.align_angle = 0;
     cmd.dribble = false;
     cmd.kick = false;
@@ -534,7 +524,7 @@ State *StateDefenderGuardFront::update(StateContext &ctx, Command &cmd)
     if (side != GuardSide::FRONT)
         return guard_state(ctx, side);
 
-    _guard(ctx, cmd, guard_front_point(ctx));
+    _guard(ctx, cmd, guard_front_point(ctx), ctx.params.defender.guard_front);
     return nullptr;
 }
 
@@ -547,7 +537,7 @@ State *StateDefenderGuardLeft::update(StateContext &ctx, Command &cmd)
     if (side != GuardSide::LEFT)
         return guard_state(ctx, side);
 
-    _guard(ctx, cmd, guard_side_point(ctx, GuardSide::LEFT));
+    _guard(ctx, cmd, guard_side_point(ctx, GuardSide::LEFT), ctx.params.defender.guard_left);
     return nullptr;
 }
 
@@ -560,6 +550,6 @@ State *StateDefenderGuardRight::update(StateContext &ctx, Command &cmd)
     if (side != GuardSide::RIGHT)
         return guard_state(ctx, side);
 
-    _guard(ctx, cmd, guard_side_point(ctx, GuardSide::RIGHT));
+    _guard(ctx, cmd, guard_side_point(ctx, GuardSide::RIGHT), ctx.params.defender.guard_right);
     return nullptr;
 }

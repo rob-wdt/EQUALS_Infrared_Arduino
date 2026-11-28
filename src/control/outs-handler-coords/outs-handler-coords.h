@@ -40,6 +40,7 @@ public:
     // Move angle that leads back into the field, in a corner both bounds are handled at once (diagonally).
     // After the robot is back in the field it stays the same until the next out
     int escape_angle();
+    float escape_distance() const;
     // For printing, RIGHT/LEFT have priority over the goal sides (a pocket counts as its goal side)
     OutType out_type();
 
@@ -52,6 +53,7 @@ private:
     int8_t _zone_escape_x = 0;
     int8_t _zone_escape_y = 0;
     int _escape_angle = 0;
+    float _escape_distance = 0;
 
     int8_t _update_axis(int8_t state, float value, float high, float low);
     void _update_zone(point coords, outsBounds outs);

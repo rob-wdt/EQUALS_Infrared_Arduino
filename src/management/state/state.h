@@ -28,7 +28,7 @@ enum class AlignMode : uint8_t
 struct Command
 {
     float lin_speed = 0;
-    int move_angle = 0;  // global
+    int move_angle = 0;  // relative to the robot
     int align_angle = 0; // heading in the gyro frame (0 = the direction set at calibration), not a camera angle
     AlignMode align_mode = AlignMode::NORMAL;
     bool stop = false;
@@ -39,22 +39,46 @@ struct Command
 
 // Initial values, tune on the field
 
-struct AttackerStateParams
+struct DistanceSpeedControl
 {
-    int orbit_enter_angle = 30;     // deg, ball is this far from the front -> start orbiting
-    int orbit_exit_angle = 10;      // deg, ball is this close to the front -> stop orbiting
-    int orbit_distance = 25;        // cm, orbit only when the ball is closer than this
-    unsigned long capture_ms = 200; // the ball must stay captured this long before Drive (dribbler gets hold of it)
-    int capture_speed_dribbler = 100;
-    int capture_speed_simple = 140;
-    unsigned long drive_max_ms = 2500;    // kick anyway, the ball must not be held for too long
-    int kick_goal_distance = 80;          // cm, kick when the opponent goal is closer than this
-    unsigned long kick_cooldown_ms = 100; // pause after the kick
-    int behind_ball_distance = 20;        // cm, the approach point lies this far behind the ball (on the goal -> ball line)
-    int around_ball_distance = 30;        // cm, side shift of the approach point when the robot is in front of the ball
-    int line_up_enter_angle = 25;         // deg, robot this close to the line behind the ball -> drive straight at the ball
-    int line_up_exit_angle = 40;          // deg, hysteresis: further than this -> back to the approach point
-    int home_distance = 70;               // cm from own goal, must be more than defender.guard_distance
+    float kp;        // linear command units per cm
+    int speed_limit; // 0 uses the shared speed limit
+
+    explicit DistanceSpeedControl(float gain, int limit = 0) : kp(gain), speed_limit(limit) {}
+
+    float calculate(float distance, int shared_limit) const
+    {
+        return constrain(kp * distance, 0.0f, float(speed_limit > 0 ? speed_limit : shared_limit));
+    }
+};
+
+struct AttackerSimpleStateParams
+{
+    int orbit_enter_angle = 30;  // deg
+    int orbit_exit_angle = 10;   // deg
+    int orbit_distance = 25;     // cm
+    int kick_goal_distance = 80; // cm
+    unsigned long kick_cooldown_ms = 100;
+
+    DistanceSpeedControl search{2.0f};
+    DistanceSpeedControl approach{4.0f};
+    DistanceSpeedControl orbit{6.0f};
+    DistanceSpeedControl capture{7.0f, 140};
+    DistanceSpeedControl drive{1.0f};
+    DistanceSpeedControl kick{1.0f};
+};
+
+struct AttackerDribblerStateParams
+{
+    unsigned long capture_ms = 200;
+    int kick_goal_distance = 80; // cm
+    unsigned long kick_cooldown_ms = 100;
+
+    DistanceSpeedControl search{2.0f};
+    DistanceSpeedControl approach{5.0f};
+    DistanceSpeedControl capture{5.0f};
+    DistanceSpeedControl drive{1.0f};
+    DistanceSpeedControl kick{1.0f};
 };
 
 struct DefenderStateParams
@@ -65,14 +89,16 @@ struct DefenderStateParams
     // and two side lines from its ends back to the goal line, at guard_side_angle to the goal line
     int guard_line_distance = 40;
     int guard_half_width = 35;
-    int guard_side_angle = 60;   // deg, 90 = straight back (a rectangle), less = wider at the goal line
-    int guard_slow_distance = 5; // cm, closer to the guard point than this -> slow down, so it doesn't overshoot
+    int guard_side_angle = 60; // deg, 90 = straight back (a rectangle), less = wider at the goal line
     // Coordinates are noisy: the guard point jumps by a few cm every frame and the robot would chase it forever.
     // Closer than guard_arrive_distance -> stop, move again only when the point is guard_hold_distance away
     int guard_arrive_distance = 3; // cm
     int guard_hold_distance = 6;   // cm
     float guard_smoothing = 0.7;   // 0..1, how much the guard point follows a new measurement each frame (1 = no smoothing)
-    int guard_tolerance = 3;       // cm, hysteresis for leaving the guard position
+    DistanceSpeedControl return_to_goal{1.4f};
+    DistanceSpeedControl guard_front{12.0f};
+    DistanceSpeedControl guard_left{12.0f};
+    DistanceSpeedControl guard_right{12.0f};
 };
 
 struct RoleSwitchingStateParams
@@ -87,7 +113,9 @@ struct StateParams
 {
     int speed = 100;
 
-    AttackerStateParams attacker;
+    DistanceSpeedControl out_recovery{12.0f};
+    AttackerSimpleStateParams attacker_simple;
+    AttackerDribblerStateParams attacker_dribbler;
     DefenderStateParams defender;
     RoleSwitchingStateParams role_switching;
 };
@@ -99,7 +127,8 @@ struct StateContext
     gyroData gyro;
     point coords;
     OutType out;
-    int out_escape_angle; // where to drive to get back into the field
+    float out_escape_distance; // cm to the recovery target
+    int out_escape_angle;      // where to drive to get back into the field
     bool ball_visible;
     bool ball_captured;
     bool start_pressed;
