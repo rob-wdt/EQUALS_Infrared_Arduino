@@ -54,11 +54,12 @@ struct AttackerStateParams
     int around_ball_distance = 30;        // cm, side shift of the approach point when the robot is in front of the ball
     int line_up_enter_angle = 25;         // deg, robot this close to the line behind the ball -> drive straight at the ball
     int line_up_exit_angle = 40;          // deg, hysteresis: further than this -> back to the approach point
+    int home_distance = 70;               // cm from own goal, must be more than defender.guard_distance
 };
 
 struct DefenderStateParams
 {
-    int guard_distance = 50; // cm from own goal
+    int guard_distance = 50; // cm from own goal, must be less than attacker.home_distance
     // Guard zone around the own goal (cm, relative to the goal center seen by the camera):
     // a front line y = guard_line_distance from -guard_half_width to +guard_half_width
     // and two side lines from its ends back to the goal line, at guard_side_angle to the goal line

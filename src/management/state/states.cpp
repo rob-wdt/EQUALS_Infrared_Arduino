@@ -16,6 +16,14 @@ static void move_to(StateContext &ctx, Command &cmd, point target)
     cmd.move_angle = navigator.data().move_angle - ctx.gyro.yaw;
 }
 
+point attacker_home(int own_goal_distance)
+{
+    FunctionIntersector fi;
+    LinearFunction horizontal_line(0, own_goal_distance);
+    VerticalLine vertical_line(0);
+    return fi.intersect(horizontal_line, vertical_line);
+}
+
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // ------------------------------------------------------------ COMMON ------------------------------------------------------- //
 
@@ -67,7 +75,7 @@ State *StateAttackerDribblerSearch::update(StateContext &ctx, Command &cmd)
     if (ctx.ball_visible)
         return &ctx.states->attacker_dribbler_approach;
 
-    move_to(ctx, cmd, ctx.own_goal);
+    move_to(ctx, cmd, attacker_home({ctx.own_goal.y + ctx.params.attacker.home_distance}));
 
     cmd.align_angle = 0;
     cmd.dribble = false;
@@ -195,7 +203,7 @@ State *StateAttackerSimpleSearch::update(StateContext &ctx, Command &cmd)
         return &ctx.states->attacker_simple_approach;
 
     if (ctx.opp_goal_visible)
-        move_to(ctx, cmd, ctx.own_goal);
+        move_to(ctx, cmd, attacker_home(ctx.own_goal.y + ctx.params.attacker.home_distance));
     else
         cmd.move_angle = 0;
 
