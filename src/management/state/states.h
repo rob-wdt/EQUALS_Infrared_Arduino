@@ -166,7 +166,7 @@ public:
     void enter(StateContext &ctx) override { _started = false; }
 
 protected:
-    void _guard(StateContext &ctx, Command &cmd, point target);
+    void _guard(StateContext &ctx, Command &cmd, point target, const DistanceSpeedControl &control);
 
 private:
     bool _started = false; // false: the next point is taken as is, without smoothing

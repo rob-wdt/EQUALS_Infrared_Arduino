@@ -57,11 +57,36 @@ void OutsHandlerCoords::handle(point coords, outsBounds outs)
     float escape_y = -_out_y + (_zone ? _zone_escape_y : 0);
     if (escape_x != 0 || escape_y != 0)
         _escape_angle = round(degrees(atan2(escape_x, escape_y)));
+
+    // Aim 3 cm past the hysteresis threshold so the robot keeps moving until the out clears.
+    const float inset = _hysteresis + 3.0f;
+    float dx = 0;
+    if (_out_x > 0)
+        dx = coords.x - outs.right + inset;
+    else if (_out_x < 0)
+        dx = outs.left - coords.x + inset;
+
+    float dy = 0;
+    if (_out_y > 0)
+        dy = coords.y - outs.front_corners + inset;
+    else if (_out_y < 0)
+        dy = outs.rear_corners - coords.y + inset;
+
+    if (_zone_escape_x != 0 && _zone != 0)
+        dx = max(dx, outs.goal_zone_half_width - _zone_escape_x * coords.x + inset);
+    else if (_zone > 0)
+        dy = max(dy, coords.y - outs.front_goal + inset);
+    else if (_zone < 0)
+        dy = max(dy, outs.rear_goal - coords.y + inset);
+
+    _escape_distance = sqrt(dx * dx + dy * dy);
 }
 
 bool OutsHandlerCoords::in_out() { return _out_x != 0 || _out_y != 0 || _zone != 0; }
 
 int OutsHandlerCoords::escape_angle() { return _escape_angle; }
+
+float OutsHandlerCoords::escape_distance() const { return _escape_distance; }
 
 OutType OutsHandlerCoords::out_type()
 {
