@@ -604,7 +604,7 @@ State *StateGoalkeeperKick::update(StateContext &ctx, Command &cmd)
     if (ctx.ball_captured)
         return &ctx.states->goalkeeper_kick;
 
-    cmd.align_angle = heading_to(ctx, ctx.cam.opp_goal_angle);
+    cmd.align_angle = heading_to(ctx, ctx.cam.ball_angle);
     move_to(ctx, cmd, ctx.opp_goal, ctx.params.forward_simple.kick);
 
     if (!_fired)
