@@ -28,12 +28,12 @@
             "buffer_starter": 255
         },
         "outs_bounds": {
-            "right": 75,
-            "left": -80,
-            "front_goal": 80,
-            "rear_goal": -85,
-            "front_corners": 85,
-            "rear_corners": -90,
+            "right": 100,
+            "left": -100,
+            "front_goal": 100,
+            "rear_goal": -100,
+            "front_corners": 100,
+            "rear_corners": -100,
             "goal_zone_half_width": 45
         },
         "outs_hysteresis": 0,

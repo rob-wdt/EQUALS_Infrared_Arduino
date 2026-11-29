@@ -46,26 +46,27 @@ struct DistanceSpeedControl
 
     explicit DistanceSpeedControl(float gain, int limit = 0) : kp(gain), speed_limit(limit) {}
 
-    float calculate(float distance, int shared_limit) const
+    float calculate(float distance) const
     {
-        return constrain(kp * distance, 0.0f, float(speed_limit > 0 ? speed_limit : shared_limit));
+        return constrain(kp * distance, 0.0f, speed_limit > 0 ? speed_limit : 255.0f);
     }
 };
 
 struct AttackerSimpleStateParams
 {
-    int orbit_enter_angle = 30;  // deg
+    int home_distance = 50;      // cm
+    int orbit_enter_angle = 21;  // deg
     int orbit_exit_angle = 10;   // deg
     int orbit_distance = 25;     // cm
     int kick_goal_distance = 80; // cm
     unsigned long kick_cooldown_ms = 100;
 
     DistanceSpeedControl search{2.0f};
-    DistanceSpeedControl approach{4.0f};
-    DistanceSpeedControl orbit{6.0f};
+    DistanceSpeedControl approach{5.0f};
+    DistanceSpeedControl orbit{0.0f};
     DistanceSpeedControl capture{7.0f, 140};
-    DistanceSpeedControl drive{1.0f};
-    DistanceSpeedControl kick{1.0f};
+    DistanceSpeedControl drive{0.0f};
+    DistanceSpeedControl kick{7.0f};
 };
 
 struct AttackerDribblerStateParams
@@ -87,7 +88,7 @@ struct DefenderStateParams
     // Guard zone around the own goal (cm, relative to the goal center seen by the camera):
     // a front line y = guard_line_distance from -guard_half_width to +guard_half_width
     // and two side lines from its ends back to the goal line, at guard_side_angle to the goal line
-    int guard_line_distance = 40;
+    int guard_line_distance = 30;
     int guard_half_width = 35;
     int guard_side_angle = 60; // deg, 90 = straight back (a rectangle), less = wider at the goal line
     // Coordinates are noisy: the guard point jumps by a few cm every frame and the robot would chase it forever.
@@ -95,8 +96,8 @@ struct DefenderStateParams
     int guard_arrive_distance = 3; // cm
     int guard_hold_distance = 6;   // cm
     float guard_smoothing = 0.7;   // 0..1, how much the guard point follows a new measurement each frame (1 = no smoothing)
-    DistanceSpeedControl return_to_goal{1.4f};
-    DistanceSpeedControl guard_front{12.0f};
+    DistanceSpeedControl return_to_goal{5.0f};
+    DistanceSpeedControl guard_front{20.0f};
     DistanceSpeedControl guard_left{12.0f};
     DistanceSpeedControl guard_right{12.0f};
 };
@@ -109,10 +110,17 @@ struct RoleSwitchingStateParams
     unsigned long ball_stable_ms = 3000;
     unsigned long attack_duration_ms = 5000;
 };
+
+struct speedParams
+{
+    int max_speed = 200;
+    int min_speed = 100;
+    int arrive_distance = 10; // cm, this close to the target -> stop movement
+};
+
 struct StateParams
 {
-    int speed = 100;
-
+    speedParams speed;
     DistanceSpeedControl out_recovery{12.0f};
     AttackerSimpleStateParams attacker_simple;
     AttackerDribblerStateParams attacker_dribbler;

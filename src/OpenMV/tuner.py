@@ -17,7 +17,7 @@ import sensor
 # ------------------------------------------------- WHAT TO DO ------------------------------------------------------- #
 
 # Suffix of the variables in settings.py: "ATTACKER" (violet robot) or "DEFENDER" (white robot)
-ROBOT = "DEFENDER"
+ROBOT = "ATTACKER"
 
 # "objects"   - all objects as the robot sees them: frames, lines, angles and distances (like main.py)
 # "mask"      - only the pixels that fall into the threshold of TARGET are white: tune the thresholds here
@@ -44,18 +44,18 @@ PRINT_EVERY_MS = 300
 
 # LAB thresholds: (L min, L max, A min, A max, B min, B max)
 YELLOW_THRESHOLD = [(0, 100, -4, 14, 20, 127)]
-BLUE_THRESHOLD = [(4, 35, -22, 8, -30, -3)]
+BLUE_THRESHOLD = [(4, 35, -22, 8, -30, -7)]
 RED_THRESHOLD = [(0, 100, 25, 127, -128, 127)]
 
 BALL_PIXELS_THRESHOLD = 3
 BALL_AREA_THRESHOLD = 4
 
 WHITE = (64, 60, 64)  # rgb_gain_db
-GAIN = 20
+GAIN = 23
 EXPOSURE = 21_000
 
 # Shift of the mirror center from the middle of the frame, pixels: CENTER = (W // 2 + x, H // 2 + y)
-CENTER_OFFSET = (-4, -12)
+CENTER_OFFSET = (21, -8)
 
 MASK_RADIUS = 115
 ROBOT_RADIUS = 0

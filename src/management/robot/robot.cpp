@@ -94,7 +94,7 @@ StateContext Robot::_make_context()
     ctx.start_pressed = _start_button.is_pressed();
     ctx.stop_pressed = _stop_button.is_pressed();
     ctx.start_role = _start_role;
-    ctx.params.speed = _config.speed();
+    ctx.params.speed.max_speed = _config.speed();
     return ctx;
 }
 

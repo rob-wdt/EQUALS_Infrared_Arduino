@@ -7,6 +7,30 @@
 // Command::align_angle is a heading in the gyro frame, a camera angle has to be turned into it
 static int heading_to(StateContext &ctx, int relative_angle) { return ctx.gyro.yaw + relative_angle; }
 
+bool near_target(StateContext &ctx, point target, float tolerance)
+{
+    float delta_x = ctx.coords.x - target.x;
+    float delta_y = ctx.coords.y - target.y;
+
+    return fabs(delta_x) <= tolerance && fabs(delta_y) <= tolerance;
+}
+
+int constrain_linear_speed(StateContext &ctx, int linear_speed, point target)
+{
+    int max = ctx.params.speed.max_speed;
+    int min = ctx.params.speed.min_speed;
+    int dist = ctx.params.speed.arrive_distance;
+    MathVector target_vector(ctx.coords, target);
+
+    if (fabs(target_vector.length()) < dist)
+        return 0;
+    if (linear_speed < min)
+        return min;
+    if (linear_speed > max)
+        return max;
+    return linear_speed;
+}
+
 // Drives to a point in field coordinates: the navigator gives a field heading, move_angle is relative to the robot
 static void move_to(StateContext &ctx, Command &cmd, point target, const DistanceSpeedControl &control)
 {
@@ -14,13 +38,13 @@ static void move_to(StateContext &ctx, Command &cmd, point target, const Distanc
     navigator.compute(ctx.coords, target);
     const auto navigation = navigator.data();
     cmd.move_angle = navigation.move_angle - ctx.gyro.yaw;
-    cmd.lin_speed = control.calculate(navigation.distance, ctx.params.speed);
+    cmd.lin_speed = constrain_linear_speed(ctx, control.calculate(navigation.distance), target);
 }
 
-point attacker_home(int own_goal_distance)
+point attacker_home(point own_goal, int own_goal_distance)
 {
     FunctionIntersector fi;
-    LinearFunction horizontal_line(0, own_goal_distance);
+    LinearFunction horizontal_line(0, own_goal.y + own_goal_distance);
     VerticalLine vertical_line(0);
     return fi.intersect(horizontal_line, vertical_line);
 }
@@ -61,8 +85,7 @@ State *StateOutRecovery::update(StateContext &ctx, Command &cmd)
     if (ctx.out == OutType::NO)
         return _resume ? _resume : &ctx.states->idle;
 
-    cmd.lin_speed = ctx.params.out_recovery.calculate(ctx.out_escape_distance, ctx.params.speed);
-
+    cmd.lin_speed = ctx.params.speed.max_speed;
     cmd.move_angle = ctx.out_escape_angle - ctx.gyro.yaw;
     cmd.align_angle = 0;
     return nullptr;
@@ -204,7 +227,7 @@ State *StateAttackerSimpleSearch::update(StateContext &ctx, Command &cmd)
         return &ctx.states->attacker_simple_approach;
 
     if (ctx.own_goal_known)
-        move_to(ctx, cmd, ctx.own_goal, ctx.params.attacker_simple.search);
+        move_to(ctx, cmd, attacker_home(ctx.own_goal, ctx.params.attacker_simple.home_distance), ctx.params.attacker_simple.search);
 
     cmd.align_angle = 0;
     cmd.align_mode = AlignMode::NORMAL;
@@ -237,18 +260,11 @@ State *StateAttackerSimpleOrbit::update(StateContext &ctx, Command &cmd)
     if (!ctx.ball_visible)
         return &ctx.states->attacker_simple_search;
 
-    if (ctx.cam.ball_distance > ctx.params.attacker_simple.orbit_distance)
-        return &ctx.states->attacker_simple_approach;
-
     if (fabs(ctx.cam.ball_angle) <= ctx.params.attacker_simple.orbit_exit_angle)
         return &ctx.states->attacker_simple_capture;
 
-    // Keep the tangent direction. The target lies on the orbit with the ball straight ahead.
     cmd.move_angle = ctx.cam.ball_angle + (ctx.cam.ball_angle < 0 ? -90 : 90);
-    point target = MathVector::from_angle(ctx.ball, ctx.gyro.yaw + 180, ctx.cam.ball_distance).end();
-    cmd.lin_speed = ctx.params.attacker_simple.orbit.calculate(
-        MathVector(ctx.coords, target).length(), ctx.params.speed);
-
+    cmd.lin_speed = ctx.params.speed.max_speed;
     cmd.align_angle = heading_to(ctx, ctx.cam.opp_goal_angle);
     cmd.align_mode = AlignMode::NORMAL;
     cmd.dribble = false;
@@ -487,30 +503,10 @@ static point guard_side_point(StateContext &ctx, GuardSide side)
 
 // Drives to the guard point and slows down near it, otherwise the robot overshoots and swings around it.
 // At the point it stands still until the point (or the robot) moves guard_hold_distance away
-void StateDefenderGuard::_guard(StateContext &ctx, Command &cmd, point target,
-                                const DistanceSpeedControl &control)
+void StateDefenderGuard::_guard(StateContext &ctx, Command &cmd, point target, const DistanceSpeedControl &control)
 {
-    // The camera sends angles in 3 deg and distances in 3 cm steps, so the point jumps by several cm on a still field.
-    // Follow it only partly every frame: single jumps are smoothed out, a real move of the ball still comes through
-    if (!_started)
-    {
-        _target = target;
-        _holding = false;
-        _started = true;
-    }
-    float k = ctx.params.defender.guard_smoothing;
-    _target = {_target.x + k * (target.x - _target.x), _target.y + k * (target.y - _target.y)};
-    target = _target;
-
-    float distance = MathVector(ctx.coords, target).length();
-    if (_holding && distance > ctx.params.defender.guard_hold_distance)
-        _holding = false;
-    else if (!_holding && distance < ctx.params.defender.guard_arrive_distance)
-        _holding = true;
-
-    if (!_holding)
-        move_to(ctx, cmd, target, control);
-    cmd.align_angle = 0;
+    move_to(ctx, cmd, target, control);
+    cmd.align_angle = heading_to(ctx, ctx.cam.ball_angle);
     cmd.dribble = false;
     cmd.kick = false;
 }
