@@ -21,7 +21,7 @@ private:
     Robot _robot;
 };
 
-RobotViolet robot_type;
+RobotWhite robot_type;
 GoalColor own_goal = GoalColor::YELLOW;
 Robot robot(RoleKind::GOALKEEPER, robot_type, own_goal, false);
 

@@ -7,38 +7,23 @@
 // Command::align_angle is a heading in the gyro frame, a camera angle has to be turned into it
 static int heading_to(StateContext &ctx, int relative_angle) { return ctx.gyro.yaw + relative_angle; }
 
-bool near_target(StateContext &ctx, point target, float tolerance)
-{
-    float delta_x = ctx.coords.x - target.x;
-    float delta_y = ctx.coords.y - target.y;
-
-    return fabs(delta_x) <= tolerance && fabs(delta_y) <= tolerance;
-}
-
-int constrain_linear_speed(StateContext &ctx, int linear_speed, point target)
-{
-    int max = ctx.params.speed.max_speed;
-    int min = ctx.params.speed.min_speed;
-    int dist = ctx.params.speed.arrive_distance;
-    MathVector target_vector(ctx.coords, target);
-
-    if (fabs(target_vector.length()) < dist)
-        return 0;
-    if (linear_speed < min)
-        return min;
-    if (linear_speed > max)
-        return max;
-    return linear_speed;
-}
-
-// Drives to a point in field coordinates: the navigator gives a field heading, move_angle is relative to the robot
-static void move_to(StateContext &ctx, Command &cmd, point target, const DistanceSpeedControl &control)
+// The navigator gives a field heading. The movement controller expects a robot-relative angle.
+static void move_to(StateContext &ctx, Command &cmd, point target, const DistanceSpeedControl &control, float arrive_distance)
 {
     PointNavigator navigator;
     navigator.compute(ctx.coords, target);
     const auto navigation = navigator.data();
     cmd.move_angle = navigation.move_angle - ctx.gyro.yaw;
-    cmd.lin_speed = constrain_linear_speed(ctx, control.calculate(navigation.distance), target);
+    if (navigation.distance < arrive_distance)
+        return;
+
+    const int speed = control.calculate(navigation.distance);
+    cmd.lin_speed = constrain(speed, ctx.params.speed.min_speed, ctx.params.speed.max_speed);
+}
+
+static void move_to(StateContext &ctx, Command &cmd, point target, const DistanceSpeedControl &control)
+{
+    move_to(ctx, cmd, target, control, ctx.params.speed.arrive_distance);
 }
 
 point forward_home(point own_goal, int own_goal_distance)
@@ -360,234 +345,154 @@ State *StateForwardSimpleKick::update(StateContext &ctx, Command &cmd)
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // ----------------------------------------------------------- GOALKEEPER ------------------------------------------------------ //
 
-State *StateGoalkeeperReturn::update(StateContext &ctx, Command &cmd)
+// Ordered along the path: a (left), b (front), c (right).
+enum class GuardSegment : uint8_t
 {
-    if (!ctx.own_goal_known)
-        return nullptr;
-
-    if (MathVector(ctx.coords, ctx.own_goal).length() <= ctx.params.goalkeeper.guard_distance)
-        return &ctx.states->goalkeeper_guard_front;
-
-    cmd.align_angle = 0;
-    cmd.dribble = false;
-    cmd.kick = false;
-    move_to(ctx, cmd, ctx.own_goal, ctx.params.goalkeeper.return_to_goal);
-    return nullptr;
-}
-/*
-Guard zone around the own goal, all relative to the goal center:
-
-             ball
-                \
-     LEFT        \  FRONT        RIGHT
-                  \
-         +---------x---------+        y = guard_line_distance, x from -guard_half_width to +guard_half_width
-        /           \         \
-       /             \         \      side lines at guard_side_angle to the goal line
-  ----/---------------O---------\---- goal line, O = own goal center
-
-The robot stands where the goal -> ball line crosses the zone border, so it is always between the ball and the goal
-*/
-
-enum class GuardSide : int8_t
-{
-    LEFT = -1,
-    FRONT = 0,
-    RIGHT = 1
+    LEFT,
+    FRONT,
+    RIGHT
 };
 
-// The goal -> ball line is y = kx + b, or x = const when the ball is straight in front of the goal
-static bool ball_line_vertical(StateContext &ctx) { return fabs(ctx.ball.x - ctx.own_goal.x) < 0.01; }
-
-static LinearFunction ball_line(StateContext &ctx)
+struct GuardPath
 {
-    float k = (ctx.ball.y - ctx.own_goal.y) / (ctx.ball.x - ctx.own_goal.x);
-    return LinearFunction(k, ctx.own_goal.y - k * ctx.own_goal.x);
+    point vertices[4]; // left end, A, C, right end
+    float side_slope;  // outward x displacement per cm towards the goal line
+};
+
+static GuardPath guard_path(const StateContext &ctx)
+{
+    const auto &params = ctx.params.goalkeeper;
+    const point goal = ctx.own_goal;
+    const float half = params.guard_half_width;
+    const float height = params.guard_line_distance;
+    const float angle = radians(params.guard_side_angle);
+    const float side_slope = params.guard_side_angle == 90 ? 0.0f : cos(angle) / sin(angle);
+    const float outer = half + height * side_slope;
+    return {{{goal.x - outer, goal.y}, {goal.x - half, goal.y + height}, {goal.x + half, goal.y + height}, {goal.x + outer, goal.y}},
+            side_slope};
 }
 
-// x (relative to the goal center) where the goal -> ball line crosses the front line, continued to both sides.
-// The ball is level with the goal or behind it: the line never reaches the front line, it goes off to the side
-static float front_crossing_x(StateContext &ctx)
+static State *guard_state(StateContext &ctx, GuardSegment segment)
 {
-    if (ctx.ball.y <= ctx.own_goal.y)
-        return ctx.ball.x >= ctx.own_goal.x ? INFINITY : -INFINITY;
-    if (ball_line_vertical(ctx))
-        return 0;
-
-    FunctionIntersector intersector;
-    LinearFunction front_line(0, ctx.own_goal.y + ctx.params.goalkeeper.guard_line_distance);
-    return intersector.intersect(ball_line(ctx), front_line).x - ctx.own_goal.x;
-}
-
-// Which part of the border to guard
-static GuardSide guard_side(StateContext &ctx)
-{
-    if (!ctx.ball_visible)
-        return GuardSide::FRONT;
-
-    float x = front_crossing_x(ctx);
-    if (x > ctx.params.goalkeeper.guard_half_width)
-        return GuardSide::RIGHT;
-    if (x < -ctx.params.goalkeeper.guard_half_width)
-        return GuardSide::LEFT;
-    return GuardSide::FRONT;
-}
-
-static State *guard_state(StateContext &ctx, GuardSide side)
-{
-    switch (side)
+    switch (segment)
     {
-    case GuardSide::LEFT:
+    case GuardSegment::LEFT:
         return &ctx.states->goalkeeper_guard_left;
-    case GuardSide::RIGHT:
+    case GuardSegment::RIGHT:
         return &ctx.states->goalkeeper_guard_right;
     default:
         return &ctx.states->goalkeeper_guard_front;
     }
 }
 
-// Point on the front line where the goal -> ball line crosses it, kept between its ends
-static point guard_front_point(StateContext &ctx)
+struct GuardTarget
 {
-    float half = ctx.params.goalkeeper.guard_half_width;
-    float x = ctx.ball_visible ? constrain(front_crossing_x(ctx), -half, half) : 0; // no ball: the middle of the line
-    return {ctx.own_goal.x + x, ctx.own_goal.y + ctx.params.goalkeeper.guard_line_distance};
-}
+    GuardSegment segment;
+    point position;
+};
 
-// Point on a side line (side = LEFT or RIGHT) where the goal -> ball line crosses it, kept between the end of the
-// front line and the goal line
-static point guard_side_point(StateContext &ctx, GuardSide side)
+// Intersect the ray from the goal towards the ball with a segment of the guard path.
+static GuardTarget guard_target(const StateContext &ctx, const GuardPath &path)
 {
-    float s = static_cast<int>(side);
-    float front_y = ctx.own_goal.y + ctx.params.goalkeeper.guard_line_distance;
-    point corner = {ctx.own_goal.x + s * ctx.params.goalkeeper.guard_half_width, front_y};
+    const point goal = ctx.own_goal;
+    const float half = ctx.params.goalkeeper.guard_half_width;
+    const float height = ctx.params.goalkeeper.guard_line_distance;
     if (!ctx.ball_visible)
-        return corner;
+        return {GuardSegment::FRONT, {goal.x, goal.y + height}};
 
-    // The side line goes from the corner outwards and back to the goal line: y = kx + b, x = const at 90 deg
-    float angle = radians(ctx.params.goalkeeper.guard_side_angle);
-    bool side_vertical = fabs(cos(angle)) < 0.001;
-    float k = side_vertical ? 0 : -s * tan(angle);
-    LinearFunction side_line(k, corner.y - k * corner.x);
-    VerticalLine side_vertical_line(corner.x);
+    const MathVector ray(goal, ctx.ball);
+    const float dx = ray.x_projection();
+    const float dy = ray.y_projection();
+    if (dy > 0 && fabs(dx) * height <= half * dy)
+        return {GuardSegment::FRONT, {goal.x + dx * height / dy, goal.y + height}};
 
-    FunctionIntersector intersector;
-    point p;
-    if (ball_line_vertical(ctx))
-    {
-        if (side_vertical)
-            return corner; // parallel
-        p = intersector.intersect(VerticalLine(ctx.own_goal.x), side_line);
-    }
-    else
-    {
-        LinearFunction ball = ball_line(ctx);
-        if (side_vertical)
-            p = intersector.intersect(ball, side_vertical_line);
-        else if (ball.k_coef() == side_line.k_coef())
-            return corner; // parallel
-        else
-            p = intersector.intersect(ball, side_line);
-    }
+    const bool left = dx < 0;
+    const point end = path.vertices[left ? 0 : 3];
+    if (dy <= 0)
+        return {left ? GuardSegment::LEFT : GuardSegment::RIGHT, end};
 
-    // The lines cross on the other side of the goal, not between the goal and the ball
-    if (dot(MathVector(ctx.own_goal, p), MathVector(ctx.own_goal, ctx.ball)) < 0)
-        return corner;
-
-    // Only the part from the corner to the goal line belongs to the zone
-    float y = constrain(p.y, ctx.own_goal.y, front_y);
-    if (y == p.y)
-        return p;
-    return {side_vertical ? corner.x : (y - side_line.b_koef()) / k, y};
+    const float outer = half + height * path.side_slope;
+    const float y = constrain(outer * dy / (fabs(dx) + path.side_slope * dy), 0.0f, height);
+    return {left ? GuardSegment::LEFT : GuardSegment::RIGHT,
+            {end.x + (left ? 1.0f : -1.0f) * y * path.side_slope, goal.y + y}};
 }
 
-// Drives to the guard point and slows down near it, otherwise the robot overshoots and swings around it.
-// At the point it stands still until the point (or the robot) moves guard_hold_distance away
-void StateGoalkeeperGuard::_guard(StateContext &ctx, Command &cmd, point target, const DistanceSpeedControl &control)
+State *StateGoalkeeperReturn::update(StateContext &ctx, Command &cmd)
 {
-    move_to(ctx, cmd, target, control);
-    cmd.align_angle = heading_to(ctx, ctx.cam.ball_angle);
-    cmd.dribble = false;
-    cmd.kick = false;
+    if (!ctx.own_goal_known)
+        return nullptr;
+
+    const GuardPath path = guard_path(ctx);
+    GuardTarget nearest{GuardSegment::FRONT, path.vertices[1]};
+    float nearest_distance = INFINITY;
+    for (uint8_t i = 0; i < 3; ++i)
+    {
+        const point start = path.vertices[i];
+        const MathVector segment(start, path.vertices[i + 1]);
+        const float length_squared = dot(segment, segment);
+        const float t = length_squared > 0
+                            ? constrain(dot(MathVector(start, ctx.coords), segment) / length_squared, 0.0f, 1.0f)
+                            : 0.0f;
+        const point projection = (segment * t).end();
+        const MathVector offset(ctx.coords, projection);
+        const float distance_squared = dot(offset, offset);
+        if (distance_squared < nearest_distance)
+        {
+            nearest_distance = distance_squared;
+            nearest = {static_cast<GuardSegment>(i), projection};
+        }
+    }
+
+    const auto &params = ctx.params.goalkeeper;
+    if (nearest_distance <= params.guard_corner_tolerance * params.guard_corner_tolerance)
+        return guard_state(ctx, nearest.segment);
+
+    move_to(ctx, cmd, nearest.position, params.return_to_guard, params.guard_corner_tolerance);
+    return nullptr;
+}
+
+static State *guard(StateContext &ctx, Command &cmd, GuardSegment current, const DistanceSpeedControl &control)
+{
+    if (!ctx.own_goal_known)
+        return &ctx.states->goalkeeper_return;
+    if (ctx.ball_captured)
+        return &ctx.states->goalkeeper_kick;
+
+    const GuardPath path = guard_path(ctx);
+    const GuardTarget target = guard_target(ctx, path);
+    cmd.align_angle = ctx.ball_visible ? heading_to(ctx, ctx.cam.ball_angle) : 0;
+    if (target.segment == current)
+    {
+        move_to(ctx, cmd, target.position, control);
+        return nullptr;
+    }
+
+    // Advance one segment at a time. In particular, a -> c has to pass both A and C.
+    const int from = static_cast<int>(current);
+    const int to = static_cast<int>(target.segment);
+    const bool rightward = from < to;
+    const point corner = path.vertices[rightward ? from + 1 : from];
+    const float tolerance = ctx.params.goalkeeper.guard_corner_tolerance;
+    if (MathVector(ctx.coords, corner).length() <= tolerance)
+        return guard_state(ctx, static_cast<GuardSegment>(from + (rightward ? 1 : -1)));
+
+    move_to(ctx, cmd, corner, control, tolerance);
+    return nullptr;
 }
 
 State *StateGoalkeeperGuardFront::update(StateContext &ctx, Command &cmd)
 {
-    if (!ctx.own_goal_known)
-        return &ctx.states->goalkeeper_return;
-
-    if (ctx.ball_captured)
-        return &ctx.states->goalkeeper_kick;
-
-    MathVector ball(ctx.coords, ctx.ball);
-    if (ball.length() <= ctx.params.goalkeeper.clear_distance)
-        return &ctx.states->goalkeeper_clear;
-
-    GuardSide side = guard_side(ctx);
-    if (side != GuardSide::FRONT)
-        return guard_state(ctx, side);
-
-    _guard(ctx, cmd, guard_front_point(ctx), ctx.params.goalkeeper.guard_front);
-    return nullptr;
+    return guard(ctx, cmd, GuardSegment::FRONT, ctx.params.goalkeeper.guard_front);
 }
 
 State *StateGoalkeeperGuardLeft::update(StateContext &ctx, Command &cmd)
 {
-    if (!ctx.own_goal_known)
-        return &ctx.states->goalkeeper_return;
-
-    if (ctx.ball_captured)
-        return &ctx.states->goalkeeper_kick;
-
-    MathVector ball(ctx.coords, ctx.ball);
-    if (ball.length() <= ctx.params.goalkeeper.clear_distance)
-        return &ctx.states->goalkeeper_clear;
-
-    GuardSide side = guard_side(ctx);
-    if (side != GuardSide::LEFT)
-        return guard_state(ctx, side);
-
-    _guard(ctx, cmd, guard_side_point(ctx, GuardSide::LEFT), ctx.params.goalkeeper.guard_left);
-    return nullptr;
+    return guard(ctx, cmd, GuardSegment::LEFT, ctx.params.goalkeeper.guard_left);
 }
 
 State *StateGoalkeeperGuardRight::update(StateContext &ctx, Command &cmd)
 {
-    if (!ctx.own_goal_known)
-        return &ctx.states->goalkeeper_return;
-
-    if (ctx.ball_captured)
-        return &ctx.states->goalkeeper_kick;
-
-    MathVector ball(ctx.coords, ctx.ball);
-    if (ball.length() <= ctx.params.goalkeeper.clear_distance)
-        return &ctx.states->goalkeeper_clear;
-
-    GuardSide side = guard_side(ctx);
-    if (side != GuardSide::RIGHT)
-        return guard_state(ctx, side);
-
-    _guard(ctx, cmd, guard_side_point(ctx, GuardSide::RIGHT), ctx.params.goalkeeper.guard_right);
-    return nullptr;
-}
-
-State *StateGoalkeeperClear::update(StateContext &ctx, Command &cmd)
-{
-    if (ctx.ball_captured)
-        return &ctx.states->goalkeeper_kick;
-
-    MathVector target(ctx.coords, ctx.ball);
-    if (target.length() > ctx.params.goalkeeper.clear_distance)
-        return &ctx.states->goalkeeper_return;
-
-    move_to(ctx, cmd, target.end(), ctx.params.goalkeeper.clear);
-
-    cmd.align_angle = heading_to(ctx, ctx.cam.ball_angle);
-    cmd.align_mode = AlignMode::NORMAL;
-    cmd.dribble = false;
-    cmd.kick = false;
-
-    return nullptr;
+    return guard(ctx, cmd, GuardSegment::RIGHT, ctx.params.goalkeeper.guard_right);
 }
 
 void StateGoalkeeperKick::enter(StateContext &ctx)
@@ -601,11 +506,7 @@ State *StateGoalkeeperKick::update(StateContext &ctx, Command &cmd)
     if (_timer.time_is_up())
         return &ctx.states->goalkeeper_return;
 
-    if (ctx.ball_captured)
-        return &ctx.states->goalkeeper_kick;
-
-    cmd.align_angle = heading_to(ctx, ctx.cam.ball_angle);
-    move_to(ctx, cmd, ctx.opp_goal, ctx.params.forward_simple.kick);
+    cmd.align_angle = ctx.ball_visible ? heading_to(ctx, ctx.cam.ball_angle) : ctx.gyro.yaw;
 
     if (!_fired)
     {

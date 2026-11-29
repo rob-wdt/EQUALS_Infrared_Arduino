@@ -84,19 +84,17 @@ struct ForwardDribblerStateParams
 
 struct GoalkeeperStateParams
 {
-    int guard_distance = 50; // cm from own goal, must be less than forward.home_distance
     // Guard zone around the own goal (cm, relative to the goal center seen by the camera):
     // a front line y = guard_line_distance from -guard_half_width to +guard_half_width
     // and two side lines from its ends back to the goal line, at guard_side_angle to the goal line
     int guard_line_distance = 30;
     int guard_half_width = 35;
     int guard_side_angle = 60; // deg, 90 = straight back (a rectangle), less = wider at the goal line
-    int clear_distance = 30;   // cm, ball is this close -> clear it
-    DistanceSpeedControl return_to_goal{5.0f};
+    float guard_corner_tolerance = 5.0f; // cm, arrival at A or C
+    DistanceSpeedControl return_to_guard{5.0f};
     DistanceSpeedControl guard_front{20.0f};
     DistanceSpeedControl guard_left{12.0f};
     DistanceSpeedControl guard_right{12.0f};
-    DistanceSpeedControl clear{7.0f};
 };
 
 struct RoleSwitchingStateParams

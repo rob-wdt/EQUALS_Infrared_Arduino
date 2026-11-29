@@ -159,47 +159,25 @@ public:
     const char *name() const override { return "GoalkeeperReturn"; }
 };
 
-// Common part of the guard states: drives to the guard point and stands still there
-class StateGoalkeeperGuard : public StateGoalkeeper
-{
-public:
-    void enter(StateContext &ctx) override { _started = false; }
-
-protected:
-    void _guard(StateContext &ctx, Command &cmd, point target, const DistanceSpeedControl &control);
-
-private:
-    bool _started = false; // false: the next point is taken as is, without smoothing
-    bool _holding = false; // reached the point: don't move until it is guard_hold_distance away
-    point _target;         // smoothed guard point
-};
-
-class StateGoalkeeperGuardFront : public StateGoalkeeperGuard
+class StateGoalkeeperGuardFront : public StateGoalkeeper
 {
 public:
     State *update(StateContext &ctx, Command &cmd) override;
     const char *name() const override { return "GoalkeeperGuardFront"; }
 };
 
-class StateGoalkeeperGuardLeft : public StateGoalkeeperGuard
+class StateGoalkeeperGuardLeft : public StateGoalkeeper
 {
 public:
     State *update(StateContext &ctx, Command &cmd) override;
     const char *name() const override { return "GoalkeeperGuardLeft"; }
 };
 
-class StateGoalkeeperGuardRight : public StateGoalkeeperGuard
+class StateGoalkeeperGuardRight : public StateGoalkeeper
 {
 public:
     State *update(StateContext &ctx, Command &cmd) override;
     const char *name() const override { return "GoalkeeperGuardRight"; }
-};
-
-class StateGoalkeeperClear : public StateGoalkeeper
-{
-public:
-    State *update(StateContext &ctx, Command &cmd) override;
-    const char *name() const override { return "GoalkeeperClear"; }
 };
 
 class StateGoalkeeperKick : public StateGoalkeeper
@@ -239,6 +217,5 @@ struct StateSet
     StateGoalkeeperGuardFront goalkeeper_guard_front;
     StateGoalkeeperGuardLeft goalkeeper_guard_left;
     StateGoalkeeperGuardRight goalkeeper_guard_right;
-    StateGoalkeeperClear goalkeeper_clear;
     StateGoalkeeperKick goalkeeper_kick;
 };
