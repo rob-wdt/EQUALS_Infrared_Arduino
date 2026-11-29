@@ -16,8 +16,8 @@ import sensor
 ########################################################################################################################
 # ------------------------------------------------- WHAT TO DO ------------------------------------------------------- #
 
-# Suffix of the variables in settings.py: "ATTACKER" (violet robot) or "DEFENDER" (white robot)
-ROBOT = "ATTACKER"
+# Suffix of the variables in settings.py: "VIOLET" (violet robot) or "WHITE" (white robot)
+ROBOT = "VIOLET"
 
 # "objects"   - all objects as the robot sees them: frames, lines, angles and distances (like main.py)
 # "mask"      - only the pixels that fall into the threshold of TARGET are white: tune the thresholds here

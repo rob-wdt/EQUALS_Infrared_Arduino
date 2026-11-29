@@ -1,7 +1,7 @@
 #include <Arduino.h>
 #include "management/robot/robot.h"
 
-RoleKind start_role = RoleKind::ATTACKER_SIMPLE;
+RoleKind start_role = RoleKind::FORWARD_SIMPLE;
 GoalColor own_goal = GoalColor::YELLOW;
 RobotViolet robot_type;
 

@@ -31,57 +31,57 @@ private:
     State *_resume = nullptr;
 };
 
-class StateAttacker : public State
+class StateForward : public State
 {
 };
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// ----------------------------------------------------- ATTACKER_DRIBBLER --------------------------------------------------- //
+// ----------------------------------------------------- FORWARD_DRIBBLER --------------------------------------------------- //
 
-class StateAttackerDribbler : public StateAttacker
+class StateForwardDribbler : public StateForward
 {
-    RoleKind role() const override { return RoleKind::ATTACKER_DRIBBLER; }
+    RoleKind role() const override { return RoleKind::FORWARD_DRIBBLER; }
 };
 
-class StateAttackerDribblerSearch : public StateAttackerDribbler
-{
-public:
-    State *update(StateContext &ctx, Command &cmd) override;
-    const char *name() const override { return "AttackerDribblerSearch"; }
-};
-
-class StateAttackerDribblerApproach : public StateAttackerDribbler
+class StateForwardDribblerSearch : public StateForwardDribbler
 {
 public:
     State *update(StateContext &ctx, Command &cmd) override;
-    const char *name() const override { return "AttackerDribblerApproach"; }
+    const char *name() const override { return "ForwardDribblerSearch"; }
 };
 
-class StateAttackerDribblerCapture : public StateAttackerDribbler
+class StateForwardDribblerApproach : public StateForwardDribbler
+{
+public:
+    State *update(StateContext &ctx, Command &cmd) override;
+    const char *name() const override { return "ForwardDribblerApproach"; }
+};
+
+class StateForwardDribblerCapture : public StateForwardDribbler
 {
 public:
     void enter(StateContext &ctx) override;
     State *update(StateContext &ctx, Command &cmd) override;
-    const char *name() const override { return "AttackerDribblerCapture"; }
+    const char *name() const override { return "ForwardDribblerCapture"; }
 
 private:
     Timer _timer;
     bool _holding = false; // the phototransistor sees the ball, _timer counts from that moment
 };
 
-class StateAttackerDribblerDrive : public StateAttackerDribbler
+class StateForwardDribblerDrive : public StateForwardDribbler
 {
 public:
     State *update(StateContext &ctx, Command &cmd) override;
-    const char *name() const override { return "AttackerDribblerDrive"; }
+    const char *name() const override { return "ForwardDribblerDrive"; }
 };
 
-class StateAttackerDribblerKick : public StateAttackerDribbler
+class StateForwardDribblerKick : public StateForwardDribbler
 {
 public:
     void enter(StateContext &ctx) override;
     State *update(StateContext &ctx, Command &cmd) override;
-    const char *name() const override { return "AttackerDribblerKick"; }
+    const char *name() const override { return "ForwardDribblerKick"; }
 
 private:
     Timer _timer;
@@ -89,54 +89,54 @@ private:
 };
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// ------------------------------------------------------ ATTACKER_SIMPLE ---------------------------------------------------- //
+// ------------------------------------------------------ FORWARD_SIMPLE ---------------------------------------------------- //
 
-class StateAttackerSimple : public StateAttacker
+class StateForwardSimple : public StateForward
 {
-    RoleKind role() const override { return RoleKind::ATTACKER_SIMPLE; }
+    RoleKind role() const override { return RoleKind::FORWARD_SIMPLE; }
 };
 
-class StateAttackerSimpleSearch : public StateAttackerSimple
-{
-public:
-    State *update(StateContext &ctx, Command &cmd) override;
-    const char *name() const override { return "AttackerSimpleSearch"; }
-};
-
-class StateAttackerSimpleApproach : public StateAttackerSimple
+class StateForwardSimpleSearch : public StateForwardSimple
 {
 public:
     State *update(StateContext &ctx, Command &cmd) override;
-    const char *name() const override { return "AttackerSimpleApproach"; }
+    const char *name() const override { return "ForwardSimpleSearch"; }
 };
 
-class StateAttackerSimpleOrbit : public StateAttackerSimple
+class StateForwardSimpleApproach : public StateForwardSimple
 {
 public:
     State *update(StateContext &ctx, Command &cmd) override;
-    const char *name() const override { return "AttackerSimpleOrbit"; }
+    const char *name() const override { return "ForwardSimpleApproach"; }
 };
 
-class StateAttackerSimpleCapture : public StateAttackerSimple
+class StateForwardSimpleOrbit : public StateForwardSimple
 {
 public:
     State *update(StateContext &ctx, Command &cmd) override;
-    const char *name() const override { return "AttackerSimpleCapture"; }
+    const char *name() const override { return "ForwardSimpleOrbit"; }
 };
 
-class StateAttackerSimpleDrive : public StateAttackerSimple
+class StateForwardSimpleCapture : public StateForwardSimple
 {
 public:
     State *update(StateContext &ctx, Command &cmd) override;
-    const char *name() const override { return "AttackerSimpleDrive"; }
+    const char *name() const override { return "ForwardSimpleCapture"; }
 };
 
-class StateAttackerSimpleKick : public StateAttackerSimple
+class StateForwardSimpleDrive : public StateForwardSimple
+{
+public:
+    State *update(StateContext &ctx, Command &cmd) override;
+    const char *name() const override { return "ForwardSimpleDrive"; }
+};
+
+class StateForwardSimpleKick : public StateForwardSimple
 {
 public:
     void enter(StateContext &ctx) override;
     State *update(StateContext &ctx, Command &cmd) override;
-    const char *name() const override { return "AttackerSimpleKick"; }
+    const char *name() const override { return "ForwardSimpleKick"; }
 
 private:
     Timer _timer;
@@ -144,23 +144,23 @@ private:
 };
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
-// ----------------------------------------------------------- DEFENDER ------------------------------------------------------ //
+// ----------------------------------------------------------- GOALKEEPER ------------------------------------------------------ //
 
-class StateDefender : public State
+class StateGoalkeeper : public State
 {
 public:
-    RoleKind role() const override { return RoleKind::DEFENDER; }
+    RoleKind role() const override { return RoleKind::GOALKEEPER; }
 };
 
-class StateDefenderReturn : public StateDefender
+class StateGoalkeeperReturn : public StateGoalkeeper
 {
 public:
     State *update(StateContext &ctx, Command &cmd) override;
-    const char *name() const override { return "DefenderReturn"; }
+    const char *name() const override { return "GoalkeeperReturn"; }
 };
 
 // Common part of the guard states: drives to the guard point and stands still there
-class StateDefenderGuard : public StateDefender
+class StateGoalkeeperGuard : public StateGoalkeeper
 {
 public:
     void enter(StateContext &ctx) override { _started = false; }
@@ -174,25 +174,25 @@ private:
     point _target;         // smoothed guard point
 };
 
-class StateDefenderGuardFront : public StateDefenderGuard
+class StateGoalkeeperGuardFront : public StateGoalkeeperGuard
 {
 public:
     State *update(StateContext &ctx, Command &cmd) override;
-    const char *name() const override { return "DefenderGuardFront"; }
+    const char *name() const override { return "GoalkeeperGuardFront"; }
 };
 
-class StateDefenderGuardLeft : public StateDefenderGuard
+class StateGoalkeeperGuardLeft : public StateGoalkeeperGuard
 {
 public:
     State *update(StateContext &ctx, Command &cmd) override;
-    const char *name() const override { return "DefenderGuardLeft"; }
+    const char *name() const override { return "GoalkeeperGuardLeft"; }
 };
 
-class StateDefenderGuardRight : public StateDefenderGuard
+class StateGoalkeeperGuardRight : public StateGoalkeeperGuard
 {
 public:
     State *update(StateContext &ctx, Command &cmd) override;
-    const char *name() const override { return "DefenderGuardRight"; }
+    const char *name() const override { return "GoalkeeperGuardRight"; }
 };
 
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -203,21 +203,21 @@ struct StateSet
     StateIdle idle;
     StateOutRecovery out_recovery;
 
-    StateAttackerDribblerSearch attacker_dribbler_search;
-    StateAttackerDribblerApproach attacker_dribbler_approach;
-    StateAttackerDribblerCapture attacker_dribbler_capture;
-    StateAttackerDribblerDrive attacker_dribbler_drive;
-    StateAttackerDribblerKick attacker_dribbler_kick;
+    StateForwardDribblerSearch forward_dribbler_search;
+    StateForwardDribblerApproach forward_dribbler_approach;
+    StateForwardDribblerCapture forward_dribbler_capture;
+    StateForwardDribblerDrive forward_dribbler_drive;
+    StateForwardDribblerKick forward_dribbler_kick;
 
-    StateAttackerSimpleSearch attacker_simple_search;
-    StateAttackerSimpleApproach attacker_simple_approach;
-    StateAttackerSimpleCapture attacker_simple_capture;
-    StateAttackerSimpleOrbit attacker_simple_orbit;
-    StateAttackerSimpleDrive attacker_simple_drive;
-    StateAttackerSimpleKick attacker_simple_kick;
+    StateForwardSimpleSearch forward_simple_search;
+    StateForwardSimpleApproach forward_simple_approach;
+    StateForwardSimpleCapture forward_simple_capture;
+    StateForwardSimpleOrbit forward_simple_orbit;
+    StateForwardSimpleDrive forward_simple_drive;
+    StateForwardSimpleKick forward_simple_kick;
 
-    StateDefenderReturn defender_return;
-    StateDefenderGuardFront defender_guard_front;
-    StateDefenderGuardLeft defender_guard_left;
-    StateDefenderGuardRight defender_guard_right;
+    StateGoalkeeperReturn goalkeeper_return;
+    StateGoalkeeperGuardFront goalkeeper_guard_front;
+    StateGoalkeeperGuardLeft goalkeeper_guard_left;
+    StateGoalkeeperGuardRight goalkeeper_guard_right;
 };

@@ -12,32 +12,32 @@ BALL_PIXELS_THRESHOLD = 3
 BALL_AREA_THRESHOLD = 4
 
 ########################################################################################################################
-# ----------------------------------------------- ATTACKER ----------------------------------------------------------- #
+# ----------------------------------------------- VIOLET ----------------------------------------------------------- #
 
-FRAMESIZE_ATTACKER: int = sensor.QVGA
+FRAMESIZE_VIOLET: int = sensor.QVGA
 
-if FRAMESIZE_ATTACKER == sensor.QVGA:
-    FRAME_H_ATTACKER = 240
-    FRAME_W_ATTACKER = 320
+if FRAMESIZE_VIOLET == sensor.QVGA:
+    FRAME_H_VIOLET = 240
+    FRAME_W_VIOLET = 320
 
-    OBJECT_DETECTING_PIX_THRESHOLD_ATTACKER = 9
-    OBJECT_DETECTING_AREA_THRESHOLD_ATTACKER = 9
+    OBJECT_DETECTING_PIX_THRESHOLD_VIOLET = 9
+    OBJECT_DETECTING_AREA_THRESHOLD_VIOLET = 9
 
-YELLOW_THRESHOLD_ATTACKER: tuple[list[int]] = [(0, 100, -4, 14, 20, 127)]
-BLUE_THRESHOLD_ATTACKER: tuple[list[int]] = [(4, 35, -22, 8, -30, -7)]
-RED_THRESHOLD_ATTACKER: tuple[list[int]] = [(0, 100, 25, 127, -128, 127)]
+YELLOW_THRESHOLD_VIOLET: tuple[list[int]] = [(0, 100, -4, 14, 20, 127)]
+BLUE_THRESHOLD_VIOLET: tuple[list[int]] = [(4, 35, -22, 8, -30, -7)]
+RED_THRESHOLD_VIOLET: tuple[list[int]] = [(0, 100, 25, 127, -128, 127)]
 
-WHITE_ATTACKER = (64, 60, 64)
+WHITE_VIOLET = (64, 60, 64)
 
-CENTER_ATTACKER = maths.Point(FRAME_W_ATTACKER // 2 + 21, FRAME_H_ATTACKER // 2 - 8)
-MASK_RADIUS_ATTACKER: int = 115
-ROBOT_RADIUS_ATTACKER: int = 0
-GAIN_ATTACKER = 23
-EXPOSURE_ATTACKER = 21000
+CENTER_VIOLET = maths.Point(FRAME_W_VIOLET // 2 + 21, FRAME_H_VIOLET // 2 - 8)
+MASK_RADIUS_VIOLET: int = 115
+ROBOT_RADIUS_VIOLET: int = 0
+GAIN_VIOLET = 23
+EXPOSURE_VIOLET = 21000
 
-PIXELS_FORMAT_ATTACKER = sensor.RGB565
+PIXELS_FORMAT_VIOLET = sensor.RGB565
 
-PX_TO_CM_ATTACKER = (
+PX_TO_CM_VIOLET = (
     # PX CM
     (11, 10),
     (12, 11),
@@ -87,32 +87,32 @@ PX_TO_CM_ATTACKER = (
 
 
 ########################################################################################################################
-# ----------------------------------------------- DEFENDER ----------------------------------------------------------- #
+# ----------------------------------------------- WHITE ----------------------------------------------------------- #
 
-FRAMESIZE_DEFENDER: int = sensor.QVGA
+FRAMESIZE_WHITE: int = sensor.QVGA
 
-if FRAMESIZE_DEFENDER == sensor.QVGA:
-    FRAME_H_DEFENDER = 240
-    FRAME_W_DEFENDER = 320
+if FRAMESIZE_WHITE == sensor.QVGA:
+    FRAME_H_WHITE = 240
+    FRAME_W_WHITE = 320
 
-    OBJECT_DETECTING_PIX_THRESHOLD_DEFENDER = 3
-    OBJECT_DETECTING_AREA_THRESHOLD_DEFENDER = 4
+    OBJECT_DETECTING_PIX_THRESHOLD_WHITE = 3
+    OBJECT_DETECTING_AREA_THRESHOLD_WHITE = 4
 
-YELLOW_THRESHOLD_DEFENDER: tuple[list[int]] = [(35, 75, -4, 18, 27, 85)]
-BLUE_THRESHOLD_DEFENDER: tuple[list[int]] = [(4, 35, -22, 8, -30, -3)]
-RED_THRESHOLD_DEFENDER: tuple[list[int]] = [(15, 70, 18, 70, 22, 90)]
+YELLOW_THRESHOLD_WHITE: tuple[list[int]] = [(35, 75, -4, 18, 27, 85)]
+BLUE_THRESHOLD_WHITE: tuple[list[int]] = [(4, 35, -22, 8, -30, -3)]
+RED_THRESHOLD_WHITE: tuple[list[int]] = [(15, 70, 18, 70, 22, 90)]
 
-WHITE_DEFENDER = (64, 60, 64)
+WHITE_WHITE = (64, 60, 64)
 
-CENTER_DEFENDER = maths.Point(FRAME_W_DEFENDER // 2 - 4, FRAME_H_DEFENDER // 2 - 12)
-MASK_RADIUS_DEFENDER: int = 115
-ROBOT_RADIUS_DEFENDER: int = 0
-GAIN_DEFENDER = 20
-EXPOSURE_DEFENDER = 21000
+CENTER_WHITE = maths.Point(FRAME_W_WHITE // 2 - 4, FRAME_H_WHITE // 2 - 12)
+MASK_RADIUS_WHITE: int = 115
+ROBOT_RADIUS_WHITE: int = 0
+GAIN_WHITE = 20
+EXPOSURE_WHITE = 21000
 
-PIXELS_FORMAT_DEFENDER = sensor.RGB565
+PIXELS_FORMAT_WHITE = sensor.RGB565
 
-PX_TO_CM_DEFENDER = (
+PX_TO_CM_WHITE = (
     # PX CM
     (13, 10),
     (14, 11),

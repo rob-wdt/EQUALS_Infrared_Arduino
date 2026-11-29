@@ -11,7 +11,7 @@ import maths
 
 class AngleTest:
     def main(self):
-        robot_type = containers.RobotDefender()   # CHANGE THIS FOR EACH ROBOT
+        robot_type = containers.RobotWhite()   # CHANGE THIS FOR EACH ROBOT
         cam_cfg = containers.CameraConfig(robot_type)
         vs_system = VisionSystem(robot_type)
         dist_calc = DistanceCalculator()

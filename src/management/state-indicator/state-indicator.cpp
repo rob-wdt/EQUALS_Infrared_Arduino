@@ -17,99 +17,99 @@ void StateIndicator::indicate(const State &state, StateContext ctx)
         _l2.off();
         _l3.off();
     }
-    else if (state.role() == RoleKind::DEFENDER)
+    else if (state.role() == RoleKind::GOALKEEPER)
     {
-        if (state.name() == ctx.states->defender_return.name())
+        if (state.name() == ctx.states->goalkeeper_return.name())
         {
             _l1.off();
             _l2.off();
             _l3.off();
         }
-        else if (state.name() == ctx.states->defender_guard_front.name())
+        else if (state.name() == ctx.states->goalkeeper_guard_front.name())
         {
             _l1.off();
             _l2.off();
             _l3.on();
         }
-        else if (state.name() == ctx.states->defender_guard_left.name())
+        else if (state.name() == ctx.states->goalkeeper_guard_left.name())
         {
             _l1.off();
             _l2.on();
             _l3.off();
         }
-        else if (state.name() == ctx.states->defender_guard_right.name())
+        else if (state.name() == ctx.states->goalkeeper_guard_right.name())
         {
             _l1.off();
             _l2.on();
             _l3.on();
         }
     }
-    else if (state.role() == RoleKind::ATTACKER_DRIBBLER)
+    else if (state.role() == RoleKind::FORWARD_DRIBBLER)
     {
-        if (state.name() == ctx.states->attacker_dribbler_search.name())
+        if (state.name() == ctx.states->forward_dribbler_search.name())
         {
             _l1.off();
             _l2.off();
             _l3.off();
         }
-        else if (state.name() == ctx.states->attacker_dribbler_approach.name())
+        else if (state.name() == ctx.states->forward_dribbler_approach.name())
         {
             _l1.off();
             _l2.off();
             _l3.on();
         }
-        else if (state.name() == ctx.states->attacker_dribbler_capture.name())
+        else if (state.name() == ctx.states->forward_dribbler_capture.name())
         {
             _l1.off();
             _l2.on();
             _l3.off();
         }
-        else if (state.name() == ctx.states->attacker_dribbler_drive.name())
+        else if (state.name() == ctx.states->forward_dribbler_drive.name())
         {
             _l1.off();
             _l2.on();
             _l3.on();
         }
-        else if (state.name() == ctx.states->attacker_dribbler_kick.name())
+        else if (state.name() == ctx.states->forward_dribbler_kick.name())
         {
             _l1.on();
             _l2.off();
             _l3.off();
         }
     }
-    else if (state.role() == RoleKind::ATTACKER_SIMPLE)
+    else if (state.role() == RoleKind::FORWARD_SIMPLE)
     {
-        if (state.name() == ctx.states->attacker_simple_search.name())
+        if (state.name() == ctx.states->forward_simple_search.name())
         {
             _l1.off();
             _l2.off();
             _l3.off();
         }
-        else if (state.name() == ctx.states->attacker_simple_approach.name())
+        else if (state.name() == ctx.states->forward_simple_approach.name())
         {
             _l1.off();
             _l2.off();
             _l3.on();
         }
-        else if (state.name() == ctx.states->attacker_simple_capture.name())
+        else if (state.name() == ctx.states->forward_simple_capture.name())
         {
             _l1.off();
             _l2.on();
             _l3.off();
         }
-        else if (state.name() == ctx.states->attacker_simple_orbit.name())
+        else if (state.name() == ctx.states->forward_simple_orbit.name())
         {
             _l1.off();
             _l2.on();
             _l3.on();
         }
-        else if (state.name() == ctx.states->attacker_simple_drive.name())
+        else if (state.name() == ctx.states->forward_simple_drive.name())
         {
             _l1.on();
             _l2.off();
             _l3.off();
         }
-        else if (state.name() == ctx.states->attacker_simple_kick.name())
+        else if (state.name() == ctx.states->forward_simple_kick.name())
         {
             _l1.on();
             _l2.off();

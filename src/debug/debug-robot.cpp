@@ -23,7 +23,7 @@ private:
 
 RobotViolet robot_type;
 GoalColor own_goal = GoalColor::YELLOW;
-Robot robot(RoleKind::DEFENDER, robot_type, own_goal, false);
+Robot robot(RoleKind::GOALKEEPER, robot_type, own_goal, false);
 
 RobotTest test(robot);
 

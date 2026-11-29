@@ -17,7 +17,7 @@ void StateMachine::_prepare(StateContext &ctx)
     ctx.opp_goal_visible = ctx.cam.opp_goal_distance > 0;
     ctx.opp_goal = MathVector::from_angle(ctx.coords, ctx.gyro.yaw + ctx.cam.opp_goal_angle, ctx.cam.opp_goal_distance).end();
 
-    // The defender works relative to its own goal. When it doesn't see the goal for a moment, the last place is used
+    // The goalkeeper works relative to its own goal. When it doesn't see the goal for a moment, the last place is used
     if (ctx.cam.own_goal_distance > 0)
     {
         _own_goal = MathVector::from_angle(ctx.coords, ctx.gyro.yaw + ctx.cam.own_goal_angle, ctx.cam.own_goal_distance).end();
@@ -119,14 +119,14 @@ State *StateMachine::_role_switch(StateContext &ctx)
             return nullptr;
 
         _temporary_attack = false;
-        return &_states.defender_return;
+        return &_states.goalkeeper_return;
     }
 
-    if (_current->role() != RoleKind::DEFENDER || !ctx.ball_visible ||
+    if (_current->role() != RoleKind::GOALKEEPER || !ctx.ball_visible ||
         ctx.ball_still_ms < ctx.params.role_switching.ball_stable_ms)
         return nullptr;
 
     _temporary_attack = true;
     _attack_timer.set_time_ms(ctx.params.role_switching.attack_duration_ms);
-    return &_states.attacker_simple_search;
+    return &_states.forward_simple_search;
 }

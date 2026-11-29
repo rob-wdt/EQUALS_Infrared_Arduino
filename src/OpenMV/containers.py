@@ -70,40 +70,40 @@ class RobotViolet(RobotType):
     def __init__(self) -> None:
         super().__init__()
 
-        self.__yellow_threshold = settings.YELLOW_THRESHOLD_ATTACKER
-        self.__blue_threshold = settings.BLUE_THRESHOLD_ATTACKER
-        self.__red_threshold = settings.RED_THRESHOLD_ATTACKER
-        self.__pixformat = settings.PIXELS_FORMAT_ATTACKER
-        self.__white = settings.WHITE_ATTACKER
-        self.__center = settings.CENTER_ATTACKER
-        self.__gain = settings.GAIN_ATTACKER
-        self.__exposure = settings.EXPOSURE_ATTACKER
-        self.__framesize = settings.FRAMESIZE_ATTACKER
-        self.__mask_radius = settings.MASK_RADIUS_ATTACKER
-        self.__robot_radius = settings.ROBOT_RADIUS_ATTACKER
-        self.__pixels_to_cm_table = settings.PX_TO_CM_ATTACKER
-        self.__od_px_thr = settings.OBJECT_DETECTING_PIX_THRESHOLD_ATTACKER
-        self.__od_area_thr = settings.OBJECT_DETECTING_AREA_THRESHOLD_ATTACKER
+        self.__yellow_threshold = settings.YELLOW_THRESHOLD_VIOLET
+        self.__blue_threshold = settings.BLUE_THRESHOLD_VIOLET
+        self.__red_threshold = settings.RED_THRESHOLD_VIOLET
+        self.__pixformat = settings.PIXELS_FORMAT_VIOLET
+        self.__white = settings.WHITE_VIOLET
+        self.__center = settings.CENTER_VIOLET
+        self.__gain = settings.GAIN_VIOLET
+        self.__exposure = settings.EXPOSURE_VIOLET
+        self.__framesize = settings.FRAMESIZE_VIOLET
+        self.__mask_radius = settings.MASK_RADIUS_VIOLET
+        self.__robot_radius = settings.ROBOT_RADIUS_VIOLET
+        self.__pixels_to_cm_table = settings.PX_TO_CM_VIOLET
+        self.__od_px_thr = settings.OBJECT_DETECTING_PIX_THRESHOLD_VIOLET
+        self.__od_area_thr = settings.OBJECT_DETECTING_AREA_THRESHOLD_VIOLET
 
 
 class RobotWhite(RobotType):
     def __init__(self) -> None:
         super().__init__()
 
-        self.__yellow_threshold = settings.YELLOW_THRESHOLD_DEFENDER
-        self.__blue_threshold = settings.BLUE_THRESHOLD_DEFENDER
-        self.__red_threshold = settings.RED_THRESHOLD_DEFENDER
-        self.__pixformat = settings.PIXELS_FORMAT_DEFENDER
-        self.__white = settings.WHITE_DEFENDER
-        self.__center = settings.CENTER_DEFENDER
-        self.__gain = settings.GAIN_DEFENDER
-        self.__exposure = settings.EXPOSURE_DEFENDER
-        self.__framesize = settings.FRAMESIZE_DEFENDER
-        self.__mask_radius = settings.MASK_RADIUS_DEFENDER
-        self.__robot_radius = settings.ROBOT_RADIUS_DEFENDER
-        self.__pixels_to_cm_table = settings.PX_TO_CM_DEFENDER
-        self.__od_px_thr = settings.OBJECT_DETECTING_PIX_THRESHOLD_DEFENDER
-        self.__od_area_thr = settings.OBJECT_DETECTING_AREA_THRESHOLD_DEFENDER
+        self.__yellow_threshold = settings.YELLOW_THRESHOLD_WHITE
+        self.__blue_threshold = settings.BLUE_THRESHOLD_WHITE
+        self.__red_threshold = settings.RED_THRESHOLD_WHITE
+        self.__pixformat = settings.PIXELS_FORMAT_WHITE
+        self.__white = settings.WHITE_WHITE
+        self.__center = settings.CENTER_WHITE
+        self.__gain = settings.GAIN_WHITE
+        self.__exposure = settings.EXPOSURE_WHITE
+        self.__framesize = settings.FRAMESIZE_WHITE
+        self.__mask_radius = settings.MASK_RADIUS_WHITE
+        self.__robot_radius = settings.ROBOT_RADIUS_WHITE
+        self.__pixels_to_cm_table = settings.PX_TO_CM_WHITE
+        self.__od_px_thr = settings.OBJECT_DETECTING_PIX_THRESHOLD_WHITE
+        self.__od_area_thr = settings.OBJECT_DETECTING_AREA_THRESHOLD_WHITE
 
 
 class CameraConfig:

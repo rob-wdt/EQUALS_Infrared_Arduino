@@ -12,9 +12,9 @@ struct StateSet;
 enum class RoleKind : uint8_t
 {
     NONE,
-    ATTACKER_DRIBBLER,
-    ATTACKER_SIMPLE,
-    DEFENDER
+    FORWARD_DRIBBLER,
+    FORWARD_SIMPLE,
+    GOALKEEPER
 };
 
 // Which regulator turns the robot to Command::align_angle
@@ -52,7 +52,7 @@ struct DistanceSpeedControl
     }
 };
 
-struct AttackerSimpleStateParams
+struct ForwardSimpleStateParams
 {
     int home_distance = 50;      // cm
     int orbit_enter_angle = 21;  // deg
@@ -69,7 +69,7 @@ struct AttackerSimpleStateParams
     DistanceSpeedControl kick{7.0f};
 };
 
-struct AttackerDribblerStateParams
+struct ForwardDribblerStateParams
 {
     unsigned long capture_ms = 200;
     int kick_goal_distance = 80; // cm
@@ -82,9 +82,9 @@ struct AttackerDribblerStateParams
     DistanceSpeedControl kick{1.0f};
 };
 
-struct DefenderStateParams
+struct GoalkeeperStateParams
 {
-    int guard_distance = 50; // cm from own goal, must be less than attacker.home_distance
+    int guard_distance = 50; // cm from own goal, must be less than forward.home_distance
     // Guard zone around the own goal (cm, relative to the goal center seen by the camera):
     // a front line y = guard_line_distance from -guard_half_width to +guard_half_width
     // and two side lines from its ends back to the goal line, at guard_side_angle to the goal line
@@ -122,9 +122,9 @@ struct StateParams
 {
     speedParams speed;
     DistanceSpeedControl out_recovery{12.0f};
-    AttackerSimpleStateParams attacker_simple;
-    AttackerDribblerStateParams attacker_dribbler;
-    DefenderStateParams defender;
+    ForwardSimpleStateParams forward_simple;
+    ForwardDribblerStateParams forward_dribbler;
+    GoalkeeperStateParams goalkeeper;
     RoleSwitchingStateParams role_switching;
 };
 
