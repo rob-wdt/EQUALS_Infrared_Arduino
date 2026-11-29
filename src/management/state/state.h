@@ -91,15 +91,12 @@ struct GoalkeeperStateParams
     int guard_line_distance = 30;
     int guard_half_width = 35;
     int guard_side_angle = 60; // deg, 90 = straight back (a rectangle), less = wider at the goal line
-    // Coordinates are noisy: the guard point jumps by a few cm every frame and the robot would chase it forever.
-    // Closer than guard_arrive_distance -> stop, move again only when the point is guard_hold_distance away
-    int guard_arrive_distance = 3; // cm
-    int guard_hold_distance = 6;   // cm
-    float guard_smoothing = 0.7;   // 0..1, how much the guard point follows a new measurement each frame (1 = no smoothing)
+    int clear_distance = 30;   // cm, ball is this close -> clear it
     DistanceSpeedControl return_to_goal{5.0f};
     DistanceSpeedControl guard_front{20.0f};
     DistanceSpeedControl guard_left{12.0f};
     DistanceSpeedControl guard_right{12.0f};
+    DistanceSpeedControl clear{7.0f};
 };
 
 struct RoleSwitchingStateParams

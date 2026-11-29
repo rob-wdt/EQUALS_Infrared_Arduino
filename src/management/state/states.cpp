@@ -516,6 +516,13 @@ State *StateGoalkeeperGuardFront::update(StateContext &ctx, Command &cmd)
     if (!ctx.own_goal_known)
         return &ctx.states->goalkeeper_return;
 
+    if (ctx.ball_captured)
+        return &ctx.states->goalkeeper_kick;
+
+    MathVector ball(ctx.coords, ctx.ball);
+    if (ball.length() <= ctx.params.goalkeeper.clear_distance)
+        return &ctx.states->goalkeeper_clear;
+
     GuardSide side = guard_side(ctx);
     if (side != GuardSide::FRONT)
         return guard_state(ctx, side);
@@ -528,6 +535,13 @@ State *StateGoalkeeperGuardLeft::update(StateContext &ctx, Command &cmd)
 {
     if (!ctx.own_goal_known)
         return &ctx.states->goalkeeper_return;
+
+    if (ctx.ball_captured)
+        return &ctx.states->goalkeeper_kick;
+
+    MathVector ball(ctx.coords, ctx.ball);
+    if (ball.length() <= ctx.params.goalkeeper.clear_distance)
+        return &ctx.states->goalkeeper_clear;
 
     GuardSide side = guard_side(ctx);
     if (side != GuardSide::LEFT)
@@ -542,10 +556,66 @@ State *StateGoalkeeperGuardRight::update(StateContext &ctx, Command &cmd)
     if (!ctx.own_goal_known)
         return &ctx.states->goalkeeper_return;
 
+    if (ctx.ball_captured)
+        return &ctx.states->goalkeeper_kick;
+
+    MathVector ball(ctx.coords, ctx.ball);
+    if (ball.length() <= ctx.params.goalkeeper.clear_distance)
+        return &ctx.states->goalkeeper_clear;
+
     GuardSide side = guard_side(ctx);
     if (side != GuardSide::RIGHT)
         return guard_state(ctx, side);
 
     _guard(ctx, cmd, guard_side_point(ctx, GuardSide::RIGHT), ctx.params.goalkeeper.guard_right);
+    return nullptr;
+}
+
+State *StateGoalkeeperClear::update(StateContext &ctx, Command &cmd)
+{
+    if (ctx.ball_captured)
+        return &ctx.states->goalkeeper_kick;
+
+    MathVector target(ctx.coords, ctx.ball);
+    if (target.length() > ctx.params.goalkeeper.clear_distance)
+        return &ctx.states->goalkeeper_return;
+
+    move_to(ctx, cmd, target.end(), ctx.params.goalkeeper.clear);
+
+    cmd.align_angle = heading_to(ctx, ctx.cam.ball_angle);
+    cmd.align_mode = AlignMode::NORMAL;
+    cmd.dribble = false;
+    cmd.kick = false;
+
+    return nullptr;
+}
+
+void StateGoalkeeperKick::enter(StateContext &ctx)
+{
+    _timer.set_time_ms(ctx.params.forward_simple.kick_cooldown_ms);
+    _fired = false;
+}
+
+State *StateGoalkeeperKick::update(StateContext &ctx, Command &cmd)
+{
+    if (_timer.time_is_up())
+        return &ctx.states->goalkeeper_return;
+
+    if (ctx.ball_captured)
+        return &ctx.states->goalkeeper_kick;
+
+    cmd.align_angle = heading_to(ctx, ctx.cam.opp_goal_angle);
+    move_to(ctx, cmd, ctx.opp_goal, ctx.params.forward_simple.kick);
+
+    if (!_fired)
+    {
+        cmd.kick = true;
+        _fired = true;
+    }
+
+    cmd.align_mode = AlignMode::NORMAL;
+    cmd.dribble = false;
+    cmd.stop = false;
+
     return nullptr;
 }

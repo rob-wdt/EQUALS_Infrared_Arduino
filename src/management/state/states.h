@@ -195,6 +195,25 @@ public:
     const char *name() const override { return "GoalkeeperGuardRight"; }
 };
 
+class StateGoalkeeperClear : public StateGoalkeeper
+{
+public:
+    State *update(StateContext &ctx, Command &cmd) override;
+    const char *name() const override { return "GoalkeeperClear"; }
+};
+
+class StateGoalkeeperKick : public StateGoalkeeper
+{
+public:
+    void enter(StateContext &ctx) override;
+    State *update(StateContext &ctx, Command &cmd) override;
+    const char *name() const override { return "GoalkeeperKick"; }
+
+private:
+    Timer _timer;
+    bool _fired;
+};
+
 /////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // All states live here, so nothing is allocated at runtime
 struct StateSet
@@ -220,4 +239,6 @@ struct StateSet
     StateGoalkeeperGuardFront goalkeeper_guard_front;
     StateGoalkeeperGuardLeft goalkeeper_guard_left;
     StateGoalkeeperGuardRight goalkeeper_guard_right;
+    StateGoalkeeperClear goalkeeper_clear;
+    StateGoalkeeperKick goalkeeper_kick;
 };
