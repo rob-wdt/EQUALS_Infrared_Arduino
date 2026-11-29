@@ -100,7 +100,7 @@ State *StateForwardDribblerSearch::update(StateContext &ctx, Command &cmd)
         return &ctx.states->forward_dribbler_approach;
 
     if (ctx.own_goal_known)
-        move_to(ctx, cmd, ctx.own_goal, ctx.params.forward_dribbler.search);
+        move_to(ctx, cmd, point{0, 0}, ctx.params.forward_dribbler.search);
 
     cmd.align_angle = 0;
     cmd.dribble = false;
@@ -227,7 +227,7 @@ State *StateForwardSimpleSearch::update(StateContext &ctx, Command &cmd)
         return &ctx.states->forward_simple_approach;
 
     if (ctx.own_goal_known)
-        move_to(ctx, cmd, forward_home(ctx.own_goal, ctx.params.forward_simple.home_distance), ctx.params.forward_simple.search);
+        move_to(ctx, cmd, point{0, 0}, ctx.params.forward_simple.search);
 
     cmd.align_angle = 0;
     cmd.align_mode = AlignMode::NORMAL;
